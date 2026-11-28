@@ -6,8 +6,10 @@ using Microsoft.EntityFrameworkCore;
 using Projects_And_Tasks_Management_WebAPI.Data;
 using Projects_And_Tasks_Management_WebAPI.Exceptions;
 using Projects_And_Tasks_Management_WebAPI.IServices;
+using Projects_And_Tasks_Management_WebAPI.Options;
 using Projects_And_Tasks_Management_WebAPI.Requests.ProjectRequests;
 using Projects_And_Tasks_Management_WebAPI.Services;
+using Projects_And_Tasks_Management_WebAPI.Validators.OptionValidators;
 
 namespace Projects_And_Tasks_Management_WebAPI;
 
@@ -22,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<IProjectTaskService, ProjectTaskService>();
         services.AddIdentityServices();
+        services.AddJwtAuthentication(configuration);
         return services;
     }
 
@@ -70,6 +73,18 @@ public static class DependencyInjection
             options.Password.RequiredLength = 8;
         }).AddEntityFrameworkStores<AppDbContext>();
 
+        return services;
+    }
+
+    public static IServiceCollection AddJwtAuthentication(this IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(JwtOptions.SectionName);
+
+        var jwt = section.Get<JwtOptions>() ?? new JwtOptions();
+
+        new JwtOptionsValidator().ValidateAndThrow(jwt);
+        
+        services.Configure<JwtOptions>(section);
         return services;
     }
 }
