@@ -1,3 +1,164 @@
 @baseUrl = https://localhost:7000
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxZGExN2JlZS1jZDQ1LTQ0ODctYWY0MC0xOTMwMmI1MzgxNmUiLCJuYW1lIjoic2FsZWgudGVzdCIsImp0aSI6IjgwNjNiZDQ5LTYxY2YtNGY5My04OWMxLWYxMTY0ZjczY2MxMSIsIm5iZiI6MTc5NjA3MTcxNSwiZXhwIjoxNzk2MDc1MzE1LCJpYXQiOjE3OTYwNzE3MTUsImlzcyI6IlByb2plY3RzQW5kVGFza3NBUEkiLCJhdWQiOiJQcm9qZWN0c0FuZFRhc2tzQVBJIn0.hb72ajizDiwwbdO3lCpdwSdBIveW-fQ2963JEkOByG8
 
 ###
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+    "firstName": "Saleh",
+    "lastName": "Mostafa",
+    "userName": "saleh.test",
+    "password": "Passw0rd!"
+}
+
+###
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "firstName": "Saleh",
+  "lastName": "Mostafa",
+  "userName": "SALEH.TEST", //case insenstive
+  "password": "Passw0rd!"
+}
+
+###
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "firstName": "Weak",
+  "lastName": "User",
+  "userName": "weak.upper",
+  "password": "passw0rd!"
+}
+
+###
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "firstName": "Weak",
+  "lastName": "User",
+  "userName": "weak.lower",
+  "password": "PASSW0RD!"
+}
+
+###
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "firstName": "Weak",
+  "lastName": "User",
+  "userName": "weak.digit",
+  "password": "Password!"
+}
+
+###
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "firstName": "Weak",
+  "lastName": "User",
+  "userName": "weak.symbol",
+  "password": "Passw0rds"
+}
+
+
+###
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "firstName": "Weak",
+  "lastName": "User",
+  "userName": "weak.short",
+  "password": "Pa0!"
+}
+
+###
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "firstName": "Saleh",
+  "lastName": "Mostafa",
+  "userName": "",
+  "password": "Passw0rd!"
+}
+
+###
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "firstName": "Saleh",
+  "lastName": "Mostafa",
+  "userName": "saleh mostafa",
+  "password": "Passw0rd!"
+}
+
+###
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{}
+
+#  L O G I N--------------------------------------------------
+
+###
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "userName": "saleh.test",
+  "password": "Passw0rd!"
+}
+
+###
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "userName": "SALEH.TEST",
+  "password": "Passw0rd!"
+}
+
+###
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "userName": "saleh.test",
+  "password": "WrongPassw0rd!"
+}
+
+###
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "userName": "no.such.user",
+  "password": "Passw0rd!"
+}
+
+###
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "userName": "saleh.test",
+  "password": ""
+}
+
+###
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "userName": "",
+  "password": "Passw0rd!"
+}
