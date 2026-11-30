@@ -1,8 +1,11 @@
+using System.Text;
 using System.Text.Json.Serialization;
 using FluentValidation;
 using FluentValidation.AspNetCore;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using Projects_And_Tasks_Management_WebAPI.Data;
 using Projects_And_Tasks_Management_WebAPI.Exceptions;
 using Projects_And_Tasks_Management_WebAPI.IServices;
@@ -78,13 +81,37 @@ public static class DependencyInjection
 
     public static IServiceCollection AddJwtAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
+        //gets all configuration named with Jwt
         var section = configuration.GetSection(JwtOptions.SectionName);
-
+        //try to bind section into JwtOptions
         var jwt = section.Get<JwtOptions>() ?? new JwtOptions();
-
+        //validateds and return report of validation
         new JwtOptionsValidator().ValidateAndThrow(jwt);
         
         services.Configure<JwtOptions>(section);
+
+        services.AddAuthentication(options =>
+        {
+            options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+            options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+        })
+            .AddJwtBearer(options =>
+            {
+                options.TokenValidationParameters = new()
+                {
+                    ValidateIssuer = true,
+                    ValidIssuer = jwt.Issuer,
+
+                    ValidateAudience = true,
+                    ValidAudience = jwt.Audience,
+
+                    ValidateLifetime = true,
+                    ClockSkew = TimeSpan.Zero, //no more allowed 5 mins
+
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SecretKey))
+                };
+            });
         return services;
     }
 }
