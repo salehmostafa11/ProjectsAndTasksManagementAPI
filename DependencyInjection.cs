@@ -118,6 +118,7 @@ public static class DependencyInjection
             });
 
         services.AddScoped<ITokenProviderService, TokenProviderService>();
+        services.AddScoped<IAuthService, AuthService>();
         return services;
     }
 }
