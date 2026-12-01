@@ -8,8 +8,7 @@ public class UpdateProjectTaskStatusRequestValidator : AbstractValidator<UpdateP
 {
     public UpdateProjectTaskStatusRequestValidator()
     {
-        RuleFor(x=> x.Status)
-        .Cascade(CascadeMode.Stop)
+        RuleFor(x=> x.Status).Cascade(CascadeMode.Stop)
         .NotNull().WithMessage("Project Status is required.")
         .IsInEnum().WithMessage("Invalid status value.");
     }

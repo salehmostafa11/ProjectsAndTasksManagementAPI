@@ -7,8 +7,7 @@ public class UpdateProjectRequestValidator : AbstractValidator<UpdateProjectRequ
 {
     public UpdateProjectRequestValidator()
     {
-        RuleFor(x=> x.Name)
-        .Cascade(CascadeMode.Stop)
+        RuleFor(x=> x.Name).Cascade(CascadeMode.Stop)
             .NotEmpty().WithMessage("Empty values not allowed.")
             .Length(3, 200).WithMessage("Project name must be between 3 and 200 characters.")
             .When(x=> x.Name is not null);

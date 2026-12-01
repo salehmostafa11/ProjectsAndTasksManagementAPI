@@ -8,7 +8,7 @@ public class UpdateProjectBudgetRequestValidator : AbstractValidator<UpdateProje
     public UpdateProjectBudgetRequestValidator()
     {
         
-        RuleFor(x=>x.Budget)
+        RuleFor(x=>x.Budget).Cascade(CascadeMode.Stop)
             .NotNull().WithMessage("Project budget cannot be null.")
             .GreaterThan(0).WithMessage("Project budget must be greater than 0.");
     }

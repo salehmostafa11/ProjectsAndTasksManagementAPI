@@ -1,0 +1,740 @@
+### Note: these test requests were generated with Claude (AI assistant)
+### and were run manually by me against the API.
+
+### ============================================================
+### TasksController tests (REST Client extension)
+### ============================================================
+@baseUrl = https://localhost:7000
+@contentType = application/json
+
+@ownerToken = {{loginOwner.response.body.$.accessToken}}
+@assigneeToken = {{loginAssignee.response.body.$.accessToken}}
+@strangerToken = {{loginStranger.response.body.$.accessToken}}
+
+# الـ ids التلاتة دول بتلزقهم بإيدك: خد الـ token من رد الـ login والصقه في jwt.io
+# وانسخ قيمة claim اسمه "sub" لكل مستخدم
+@ownerId = 9a566a64-023a-4a99-9068-828701b5d581
+@assigneeId = e068079e-bc9c-4c58-ba44-f244c01e806f
+@strangerId = 5f0e6712-a28c-4abe-b23e-ac471ba58c61
+
+@projectId = {{createProject.response.body.$.id}}
+@taskA = {{createTaskA.response.body.$.id}}
+@taskB = {{createTaskB.response.body.$.id}}
+@taskC = {{createTaskC.response.body.$.id}}
+
+@missingId = 00000000-0000-0000-0000-000000000001
+@missingUserId = 00000000-0000-0000-0000-000000000099
+
+### ------------------------------------------------------------
+### SETUP: 3 مستخدمين (المالك، المعيّن على الـ task، ومستخدم غريب)
+### ------------------------------------------------------------
+
+### S1) Register owner -> 201 (أو 409 لو اتعمل قبل كده)
+POST {{baseUrl}}/api/auth/register
+Content-Type: {{contentType}}
+
+{
+  "firstName": "Task",
+  "lastName": "Owner",
+  "userName": "tasks.owner",
+  "password": "Passw0rd!"
+}
+
+### S2) Register assignee -> 201 (أو 409)
+POST {{baseUrl}}/api/auth/register
+Content-Type: {{contentType}}
+
+{
+  "firstName": "Task",
+  "lastName": "Assignee",
+  "userName": "tasks.assignee",
+  "password": "Passw0rd!"
+}
+
+### S3) Register stranger -> 201 (أو 409)
+POST {{baseUrl}}/api/auth/register
+Content-Type: {{contentType}}
+
+{
+  "firstName": "Task",
+  "lastName": "Stranger",
+  "userName": "tasks.stranger",
+  "password": "Passw0rd!"
+}
+
+### S4) Login owner -> 200
+# @name loginOwner
+POST {{baseUrl}}/api/auth/login
+Content-Type: {{contentType}}
+
+{
+  "userName": "tasks.owner",
+  "password": "Passw0rd!"
+}
+
+### S5) Login assignee -> 200
+# @name loginAssignee
+POST {{baseUrl}}/api/auth/login
+Content-Type: {{contentType}}
+
+{
+  "userName": "tasks.assignee",
+  "password": "Passw0rd!"
+}
+
+### S6) Login stranger -> 200
+# @name loginStranger
+POST {{baseUrl}}/api/auth/login
+Content-Type: {{contentType}}
+
+{
+  "userName": "tasks.stranger",
+  "password": "Passw0rd!"
+}
+
+### S7) المالك يعمل مشروع للاختبارات -> 201
+# (لو التاريخ عدّى، خليه النهارده أو بعده)
+# @name createProject
+POST {{baseUrl}}/api/projects
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Tasks Test Project",
+  "description": "Project used for tasks tests",
+  "budget": 10000,
+  "expectedStartDate": "2027-01-15"
+}
+
+### S8) قائمة tasks لمشروع جديد -> 200 و items فاضية و totalCount = 0
+GET {{baseUrl}}/api/projects/{{projectId}}/tasks
+Authorization: Bearer {{ownerToken}}
+
+### ------------------------------------------------------------
+### CREATE  (POST /api/projects/{projectId}/tasks)
+### ------------------------------------------------------------
+
+### C1) المالك يعمل task A ويعيّنها للـ assignee -> 201 + Location، status = NotStarted
+# @name createTaskA
+POST {{baseUrl}}/api/projects/{{projectId}}/tasks
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Task A",
+  "description": "General purpose task",
+  "assigneeId": "{{assigneeId}}"
+}
+
+### C2) task B (هنستخدمها لمسار الإلغاء) -> 201
+# @name createTaskB
+POST {{baseUrl}}/api/projects/{{projectId}}/tasks
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Task B",
+  "description": "Cancel path",
+  "assigneeId": "{{assigneeId}}"
+}
+
+### C3) task C (هنستخدمها لمسار الإكمال) -> 201
+# @name createTaskC
+POST {{baseUrl}}/api/projects/{{projectId}}/tasks
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Task C",
+  "description": "Complete path",
+  "assigneeId": "{{assigneeId}}"
+}
+
+### C4) بدون token -> 401
+POST {{baseUrl}}/api/projects/{{projectId}}/tasks
+Content-Type: {{contentType}}
+
+{
+  "name": "No Token Task",
+  "assigneeId": "{{assigneeId}}"
+}
+
+### C5) مستخدم غريب (مش المالك) -> 403
+POST {{baseUrl}}/api/projects/{{projectId}}/tasks
+Authorization: Bearer {{strangerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Stranger Task",
+  "assigneeId": "{{strangerId}}"
+}
+
+### C6) الـ assignee (مش المالك) -> 403
+POST {{baseUrl}}/api/projects/{{projectId}}/tasks
+Authorization: Bearer {{assigneeToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Assignee Task",
+  "assigneeId": "{{assigneeId}}"
+}
+
+### C7) مشروع مش موجود -> 404
+POST {{baseUrl}}/api/projects/{{missingId}}/tasks
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Orphan Task",
+  "assigneeId": "{{assigneeId}}"
+}
+
+### C8) اسم فاضي -> 400
+POST {{baseUrl}}/api/projects/{{projectId}}/tasks
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "",
+  "assigneeId": "{{assigneeId}}"
+}
+
+### C9) اسم أقصر من 3 حروف -> 400
+POST {{baseUrl}}/api/projects/{{projectId}}/tasks
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "ab",
+  "assigneeId": "{{assigneeId}}"
+}
+
+### C10) assigneeId = Guid فاضي -> 400
+POST {{baseUrl}}/api/projects/{{projectId}}/tasks
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Empty Assignee",
+  "assigneeId": "00000000-0000-0000-0000-000000000000"
+}
+
+### C11) assigneeId مش مبعوت أصلاً -> 400
+POST {{baseUrl}}/api/projects/{{projectId}}/tasks
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Missing Assignee"
+}
+
+### C12) assignee مش موجود كمستخدم -> 400 (أو 404 لو اخترت 404 في الـ check)
+POST {{baseUrl}}/api/projects/{{projectId}}/tasks
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Ghost Assignee",
+  "assigneeId": "{{missingUserId}}"
+}
+
+### C13) body فاضي {} -> 400
+POST {{baseUrl}}/api/projects/{{projectId}}/tasks
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{}
+
+### ------------------------------------------------------------
+### READ  (GET)
+### دلوقتي في المشروع 3 tasks (A و B و C)
+### ------------------------------------------------------------
+
+### R1) قائمة الـ tasks -> 200 و totalCount = 3
+GET {{baseUrl}}/api/projects/{{projectId}}/tasks
+Authorization: Bearer {{ownerToken}}
+
+### R2) pageSize=2 صفحة 1 -> 200، items = 2، totalCount = 3، totalPages = 2، hasNext = true، hasPrevious = false
+GET {{baseUrl}}/api/projects/{{projectId}}/tasks?page=1&pageSize=2
+Authorization: Bearer {{ownerToken}}
+
+### R3) pageSize=2 صفحة 2 -> 200، items = 1، hasNext = false، hasPrevious = true
+GET {{baseUrl}}/api/projects/{{projectId}}/tasks?page=2&pageSize=2
+Authorization: Bearer {{ownerToken}}
+
+### R4) page = 0 -> 400
+GET {{baseUrl}}/api/projects/{{projectId}}/tasks?page=0&pageSize=10
+Authorization: Bearer {{ownerToken}}
+
+### R5) pageSize = 101 -> 400
+GET {{baseUrl}}/api/projects/{{projectId}}/tasks?page=1&pageSize=101
+Authorization: Bearer {{ownerToken}}
+
+### R6) pageSize = 0 -> 400
+GET {{baseUrl}}/api/projects/{{projectId}}/tasks?page=1&pageSize=0
+Authorization: Bearer {{ownerToken}}
+
+### R7) مشروع مش موجود -> 404
+GET {{baseUrl}}/api/projects/{{missingId}}/tasks
+Authorization: Bearer {{ownerToken}}
+
+### R8) بدون token -> 401
+GET {{baseUrl}}/api/projects/{{projectId}}/tasks
+
+### R9) task A بالـ id -> 200 (status = NotStarted، assignedUserId = assigneeId)
+GET {{baseUrl}}/api/tasks/{{taskA}}
+Authorization: Bearer {{ownerToken}}
+
+### R10) مستخدم غريب يقرا الـ task -> 200 (كل المسجلين يقدروا يشوفوا)
+GET {{baseUrl}}/api/tasks/{{taskA}}
+Authorization: Bearer {{strangerToken}}
+
+### R11) task مش موجودة -> 404
+GET {{baseUrl}}/api/tasks/{{missingId}}
+Authorization: Bearer {{ownerToken}}
+
+### R12) بدون token -> 401
+GET {{baseUrl}}/api/tasks/{{taskA}}
+
+### R13) id مش Guid -> 404 (الـ route constraint بيرفضه)
+GET {{baseUrl}}/api/tasks/abc
+Authorization: Bearer {{ownerToken}}
+
+### ------------------------------------------------------------
+### EDIT  (PATCH /api/tasks/{taskId}) على task A
+### ------------------------------------------------------------
+
+### E1) المالك يعدّل الاسم والوصف -> 204
+PATCH {{baseUrl}}/api/tasks/{{taskA}}
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Task A (edited)",
+  "description": "Edited description"
+}
+
+### E2) تأكد إن التعديل اتحفظ -> 200 والاسم الجديد
+GET {{baseUrl}}/api/tasks/{{taskA}}
+Authorization: Bearer {{ownerToken}}
+
+### E3) body فاضي {} -> 204 (no-op، القيم القديمة بتفضل)
+PATCH {{baseUrl}}/api/tasks/{{taskA}}
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{}
+
+### E4) وصف فاضي "" -> 204 (مسموح، بيمسح الوصف)
+PATCH {{baseUrl}}/api/tasks/{{taskA}}
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "description": ""
+}
+
+### E5) اسم فاضي "" -> 400
+PATCH {{baseUrl}}/api/tasks/{{taskA}}
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": ""
+}
+
+### E6) اسم أقصر من 3 حروف -> 400
+PATCH {{baseUrl}}/api/tasks/{{taskA}}
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "ab"
+}
+
+### E7) الـ assignee يحاول يعدّل (مش المالك) -> 403
+PATCH {{baseUrl}}/api/tasks/{{taskA}}
+Authorization: Bearer {{assigneeToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Assignee Edit"
+}
+
+### E8) مستخدم غريب -> 403
+PATCH {{baseUrl}}/api/tasks/{{taskA}}
+Authorization: Bearer {{strangerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Stranger Edit"
+}
+
+### E9) task مش موجودة -> 404
+PATCH {{baseUrl}}/api/tasks/{{missingId}}
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Whatever"
+}
+
+### E10) بدون token -> 401
+PATCH {{baseUrl}}/api/tasks/{{taskA}}
+Content-Type: {{contentType}}
+
+{
+  "name": "No Token"
+}
+
+### ------------------------------------------------------------
+### UPDATE STATUS  (PATCH /api/tasks/{taskId}/status) على task A
+### ------------------------------------------------------------
+
+### ST1) الـ assignee يخلّيها InProgress -> 204
+PATCH {{baseUrl}}/api/tasks/{{taskA}}/status
+Authorization: Bearer {{assigneeToken}}
+Content-Type: {{contentType}}
+
+{
+  "status": "InProgress"
+}
+
+### ST2) تأكد -> 200 و status = InProgress
+GET {{baseUrl}}/api/tasks/{{taskA}}
+Authorization: Bearer {{ownerToken}}
+
+### ST3) المالك يخلّيها Blocked -> 204
+PATCH {{baseUrl}}/api/tasks/{{taskA}}/status
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "status": "Blocked"
+}
+
+### ST4) الـ assignee يرجّعها InProgress (من Blocked) -> 204
+PATCH {{baseUrl}}/api/tasks/{{taskA}}/status
+Authorization: Bearer {{assigneeToken}}
+Content-Type: {{contentType}}
+
+{
+  "status": "InProgress"
+}
+
+### ST5) نفس الحالة تاني -> 204 (no-op)
+PATCH {{baseUrl}}/api/tasks/{{taskA}}/status
+Authorization: Bearer {{assigneeToken}}
+Content-Type: {{contentType}}
+
+{
+  "status": "InProgress"
+}
+
+### ST6) مستخدم غريب (مش مالك ولا assignee) -> 403
+PATCH {{baseUrl}}/api/tasks/{{taskA}}/status
+Authorization: Bearer {{strangerToken}}
+Content-Type: {{contentType}}
+
+{
+  "status": "Blocked"
+}
+
+### ST7) حالة اسمها مش موجود ("Planning") -> 400
+PATCH {{baseUrl}}/api/tasks/{{taskA}}/status
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "status": "Planning"
+}
+
+### ST8) رقم خارج الـ enum -> 400
+PATCH {{baseUrl}}/api/tasks/{{taskA}}/status
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "status": 99
+}
+
+### ST9) status مش مبعوتة {} -> 400 (ده بيشتغل لو عدّلت الـ DTO لـ ProjectTaskStatus? مع NotNull)
+PATCH {{baseUrl}}/api/tasks/{{taskA}}/status
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{}
+
+### ST10) task مش موجودة -> 404
+PATCH {{baseUrl}}/api/tasks/{{missingId}}/status
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "status": "InProgress"
+}
+
+### ST11) بدون token -> 401
+PATCH {{baseUrl}}/api/tasks/{{taskA}}/status
+Content-Type: {{contentType}}
+
+{
+  "status": "InProgress"
+}
+
+### ------------------------------------------------------------
+### ASSIGN  (PATCH /api/tasks/{taskId}/assignee) على task A (حالتها دلوقتي InProgress)
+### ------------------------------------------------------------
+
+### AS1) المالك يعيّن الـ stranger -> 204
+PATCH {{baseUrl}}/api/tasks/{{taskA}}/assignee
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "assigneeId": "{{strangerId}}"
+}
+
+### AS2) تأكد -> 200 و assignedUserId = strangerId
+GET {{baseUrl}}/api/tasks/{{taskA}}
+Authorization: Bearer {{ownerToken}}
+
+### AS3) الـ stranger بقى هو الـ assignee، فيقدر يغيّر الحالة -> 204
+PATCH {{baseUrl}}/api/tasks/{{taskA}}/status
+Authorization: Bearer {{strangerToken}}
+Content-Type: {{contentType}}
+
+{
+  "status": "Blocked"
+}
+
+### AS4) الـ assignee القديم ما بقاش يقدر -> 403
+PATCH {{baseUrl}}/api/tasks/{{taskA}}/status
+Authorization: Bearer {{assigneeToken}}
+Content-Type: {{contentType}}
+
+{
+  "status": "InProgress"
+}
+
+### AS5) المالك يرجّع الـ assignee الأصلي -> 204
+PATCH {{baseUrl}}/api/tasks/{{taskA}}/assignee
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "assigneeId": "{{assigneeId}}"
+}
+
+### AS6) نفس الـ assignee تاني -> 204 (مفيش تغيير)
+PATCH {{baseUrl}}/api/tasks/{{taskA}}/assignee
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "assigneeId": "{{assigneeId}}"
+}
+
+### AS7) الـ assignee يحاول يعيّن حد (مش المالك) -> 403
+PATCH {{baseUrl}}/api/tasks/{{taskA}}/assignee
+Authorization: Bearer {{assigneeToken}}
+Content-Type: {{contentType}}
+
+{
+  "assigneeId": "{{strangerId}}"
+}
+
+### AS8) مستخدم غريب -> 403
+PATCH {{baseUrl}}/api/tasks/{{taskA}}/assignee
+Authorization: Bearer {{strangerToken}}
+Content-Type: {{contentType}}
+
+{
+  "assigneeId": "{{strangerId}}"
+}
+
+### AS9) assigneeId = Guid فاضي -> 400
+PATCH {{baseUrl}}/api/tasks/{{taskA}}/assignee
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "assigneeId": "00000000-0000-0000-0000-000000000000"
+}
+
+### AS10) body فاضي {} -> 400
+PATCH {{baseUrl}}/api/tasks/{{taskA}}/assignee
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{}
+
+### AS11) مستخدم مش موجود -> 400 (أو 404 حسب اختيارك في الـ check)
+PATCH {{baseUrl}}/api/tasks/{{taskA}}/assignee
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "assigneeId": "{{missingUserId}}"
+}
+
+### AS12) task مش موجودة -> 404
+PATCH {{baseUrl}}/api/tasks/{{missingId}}/assignee
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "assigneeId": "{{assigneeId}}"
+}
+
+### AS13) بدون token -> 401
+PATCH {{baseUrl}}/api/tasks/{{taskA}}/assignee
+Content-Type: {{contentType}}
+
+{
+  "assigneeId": "{{assigneeId}}"
+}
+
+### ------------------------------------------------------------
+### DELETE على task A (لسه active)  (DELETE /api/tasks/{taskId})
+### ------------------------------------------------------------
+
+### D1) مستخدم غريب -> 403
+DELETE {{baseUrl}}/api/tasks/{{taskA}}
+Authorization: Bearer {{strangerToken}}
+
+### D2) الـ assignee -> 403 (المالك بس هو اللي يمسح)
+DELETE {{baseUrl}}/api/tasks/{{taskA}}
+Authorization: Bearer {{assigneeToken}}
+
+### D3) المالك والـ task لسه active (Blocked أو InProgress) -> 409
+DELETE {{baseUrl}}/api/tasks/{{taskA}}
+Authorization: Bearer {{ownerToken}}
+
+### D4) بدون token -> 401
+DELETE {{baseUrl}}/api/tasks/{{taskA}}
+
+### D5) task مش موجودة -> 404
+DELETE {{baseUrl}}/api/tasks/{{missingId}}
+Authorization: Bearer {{ownerToken}}
+
+### ------------------------------------------------------------
+### مسار الإلغاء على task B (Cancelled)
+### ------------------------------------------------------------
+
+### X1) المالك يمسح task B وهي NotStarted -> 409
+DELETE {{baseUrl}}/api/tasks/{{taskB}}
+Authorization: Bearer {{ownerToken}}
+
+### X2) الـ assignee يلغيها (من أي حالة لأي حالة) -> 204
+PATCH {{baseUrl}}/api/tasks/{{taskB}}/status
+Authorization: Bearer {{assigneeToken}}
+Content-Type: {{contentType}}
+
+{
+  "status": "Cancelled"
+}
+
+### X3) تأكد -> 200 و status = Cancelled
+GET {{baseUrl}}/api/tasks/{{taskB}}
+Authorization: Bearer {{ownerToken}}
+
+### X4) المالك يعدّلها -> 409
+PATCH {{baseUrl}}/api/tasks/{{taskB}}
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Edit Cancelled"
+}
+
+### X5) الـ assignee يغيّر حالتها -> 409
+PATCH {{baseUrl}}/api/tasks/{{taskB}}/status
+Authorization: Bearer {{assigneeToken}}
+Content-Type: {{contentType}}
+
+{
+  "status": "InProgress"
+}
+
+### X6) المالك يغيّر حالتها -> 409
+PATCH {{baseUrl}}/api/tasks/{{taskB}}/status
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "status": "InProgress"
+}
+
+### X7) المالك يعيّن لحد تاني -> 409
+PATCH {{baseUrl}}/api/tasks/{{taskB}}/assignee
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "assigneeId": "{{strangerId}}"
+}
+
+### X8) الـ assignee يمسحها -> 403
+DELETE {{baseUrl}}/api/tasks/{{taskB}}
+Authorization: Bearer {{assigneeToken}}
+
+### X9) المالك يمسحها (Cancelled مسموح) -> 204
+DELETE {{baseUrl}}/api/tasks/{{taskB}}
+Authorization: Bearer {{ownerToken}}
+
+### X10) جيبها تاني -> 404
+GET {{baseUrl}}/api/tasks/{{taskB}}
+Authorization: Bearer {{ownerToken}}
+
+### X11) امسحها تاني -> 404
+DELETE {{baseUrl}}/api/tasks/{{taskB}}
+Authorization: Bearer {{ownerToken}}
+
+### ------------------------------------------------------------
+### مسار الإكمال على task C (Completed)
+### ------------------------------------------------------------
+
+### K1) الـ assignee يكمّلها -> 204
+PATCH {{baseUrl}}/api/tasks/{{taskC}}/status
+Authorization: Bearer {{assigneeToken}}
+Content-Type: {{contentType}}
+
+{
+  "status": "Completed"
+}
+
+### K2) المالك يعدّلها -> 409
+PATCH {{baseUrl}}/api/tasks/{{taskC}}
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Edit Completed"
+}
+
+### K3) المالك يغيّر حالتها -> 409
+PATCH {{baseUrl}}/api/tasks/{{taskC}}/status
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "status": "InProgress"
+}
+
+### K4) المالك يعيّن لحد تاني -> 409
+PATCH {{baseUrl}}/api/tasks/{{taskC}}/assignee
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "assigneeId": "{{strangerId}}"
+}
+
+### K5) المالك يمسحها (Completed مسموح) -> 204
+DELETE {{baseUrl}}/api/tasks/{{taskC}}
+Authorization: Bearer {{ownerToken}}
+
+### K6) تأكد إن في المشروع task واحدة بس (A) -> 200 و totalCount = 1
+GET {{baseUrl}}/api/projects/{{projectId}}/tasks
+Authorization: Bearer {{ownerToken}}

@@ -7,7 +7,7 @@ public class CreateProjectRequestValidator : AbstractValidator<CreateProjectRequ
 {
     public CreateProjectRequestValidator()
     {
-        RuleFor(x=> x.Name)
+        RuleFor(x=> x.Name).Cascade(CascadeMode.Stop)
             .NotEmpty().WithMessage("Project name can't be empty.")
             .Length(3, 200).WithMessage("Project name must be between 3 and 200 characters.");
 
@@ -17,7 +17,7 @@ public class CreateProjectRequestValidator : AbstractValidator<CreateProjectRequ
         RuleFor(x=> x.Budget) // using greater than and not empty is a redunduncy of the same thing because the default value of empty decimal is zero.
             .GreaterThan(0).WithMessage("Project budget must be greater than 0.");
 
-        RuleFor(x=>x.ExpectedStartDate)
+        RuleFor(x=>x.ExpectedStartDate).Cascade(CascadeMode.Stop)
             .NotEmpty().WithMessage("Project start date is required.")
             .Must(GraterThanorEqualToTodatay).WithMessage("Start date must be today or day in the future.");
     }

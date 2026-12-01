@@ -8,7 +8,7 @@ public class UpdateProjectTaskRequestValidator : AbstractValidator<UpdateProject
 {
     public UpdateProjectTaskRequestValidator()
     {
-        RuleFor(x=> x.Name)
+        RuleFor(x=> x.Name).Cascade(CascadeMode.Stop)
         .NotEmpty().WithMessage("Task name is required.")
         .Length(3,200).WithMessage("Task name must be 3 to 200 characters.")
         .When(x=> x.Name is not null);

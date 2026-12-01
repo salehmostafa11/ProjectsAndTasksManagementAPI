@@ -1,0 +1,325 @@
+### ============================================================
+### Projects x Tasks interaction tests (REST Client extension)
+### حالات الإنهاء والحذف والمشروع المنتهي (محتاجة tasks)
+### شغّلها بالترتيب من فوق لتحت
+### ============================================================
+@baseUrl = https://localhost:7000
+@contentType = application/json
+
+@ownerToken = {{loginOwner.response.body.$.accessToken}}
+@otherToken = {{loginOther.response.body.$.accessToken}}
+
+# الصق قيمة claim اسمه "sub" بتاع المالك من jwt.io (هنعيّن بيه الـ tasks)
+@ownerId = d53d5219-987a-4b8c-9316-53c9d72e7cbd
+
+# مشروع active (هنختبر عليه الإنهاء والحذف الفاشل)
+@projA = {{createProjA.response.body.$.id}}
+@taskPA = {{createTaskPA.response.body.$.id}}
+
+# مشروع هيتنهي (هنختبر عليه كل عمليات المشروع المنتهي)
+@projE = {{createProjE.response.body.$.id}}
+@taskE1 = {{createTaskE1.response.body.$.id}}
+@taskE2 = {{createTaskE2.response.body.$.id}}
+
+@missingId = 00000000-0000-0000-0000-000000000001
+
+### ------------------------------------------------------------
+### SETUP
+### ------------------------------------------------------------
+
+### S1) Register owner -> 201 (أو 409)
+POST {{baseUrl}}/api/auth/register
+Content-Type: {{contentType}}
+
+{
+  "firstName": "Flow",
+  "lastName": "Owner",
+  "userName": "flow.owner",
+  "password": "Passw0rd!"
+}
+
+### S2) Register other -> 201 (أو 409)
+POST {{baseUrl}}/api/auth/register
+Content-Type: {{contentType}}
+
+{
+  "firstName": "Flow",
+  "lastName": "Other",
+  "userName": "flow.other",
+  "password": "Passw0rd!"
+}
+
+### S3) Login owner -> 200 (بعدها الصق الـ sub فوق في @ownerId)
+# @name loginOwner
+POST {{baseUrl}}/api/auth/login
+Content-Type: {{contentType}}
+
+{
+  "userName": "flow.owner",
+  "password": "Passw0rd!"
+}
+
+### S4) Login other -> 200
+# @name loginOther
+POST {{baseUrl}}/api/auth/login
+Content-Type: {{contentType}}
+
+{
+  "userName": "flow.other",
+  "password": "Passw0rd!"
+}
+
+### ------------------------------------------------------------
+### PART A: مشروع active فيه task واحدة (projA)
+### ------------------------------------------------------------
+
+### PA0) اعمل مشروع A -> 201
+# (لو التاريخ عدّى، خليه النهارده أو بعده)
+# @name createProjA
+POST {{baseUrl}}/api/projects
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Active Project",
+  "budget": 5000,
+  "expectedStartDate": "2027-01-15"
+}
+
+### PA1) ضيف task فيه (NotStarted) -> 201
+# @name createTaskPA
+POST {{baseUrl}}/api/projects/{{projA}}/tasks
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Active Task",
+  "assigneeId": "{{ownerId}}"
+}
+
+### PA2) إنهاء المشروع والـ task NotStarted -> 409 ("Can't end project with active tasks.")
+POST {{baseUrl}}/api/projects/{{projA}}/end
+Authorization: Bearer {{ownerToken}}
+
+### PA3) حذف المشروع والـ task NotStarted -> 409 ("Can't delete project with active tasks.")
+DELETE {{baseUrl}}/api/projects/{{projA}}
+Authorization: Bearer {{ownerToken}}
+
+### PA4) خلّي الـ task InProgress -> 204
+PATCH {{baseUrl}}/api/tasks/{{taskPA}}/status
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "status": "InProgress"
+}
+
+### PA5) إنهاء المشروع والـ task InProgress -> 409
+POST {{baseUrl}}/api/projects/{{projA}}/end
+Authorization: Bearer {{ownerToken}}
+
+### PA6) خلّي الـ task Blocked -> 204
+PATCH {{baseUrl}}/api/tasks/{{taskPA}}/status
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "status": "Blocked"
+}
+
+### PA7) إنهاء المشروع والـ task Blocked -> 409
+POST {{baseUrl}}/api/projects/{{projA}}/end
+Authorization: Bearer {{ownerToken}}
+
+### PA8) حذف المشروع والـ task Blocked -> 409
+DELETE {{baseUrl}}/api/projects/{{projA}}
+Authorization: Bearer {{ownerToken}}
+
+### PA9) ألغي الـ task -> 204
+PATCH {{baseUrl}}/api/tasks/{{taskPA}}/status
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "status": "Cancelled"
+}
+
+### PA10) مستخدم تاني يحاول يمسح المشروع -> 403 (حتى لو كل الـ tasks Cancelled)
+DELETE {{baseUrl}}/api/projects/{{projA}}
+Authorization: Bearer {{otherToken}}
+
+### PA11) المالك يمسح المشروع (كل الـ tasks Cancelled) -> 204
+DELETE {{baseUrl}}/api/projects/{{projA}}
+Authorization: Bearer {{ownerToken}}
+
+### PA12) جيب المشروع -> 404
+GET {{baseUrl}}/api/projects/{{projA}}
+Authorization: Bearer {{ownerToken}}
+
+### PA13) جيب الـ task -> 404 (اتمسحت مع المشروع بالـ cascade)
+GET {{baseUrl}}/api/tasks/{{taskPA}}
+Authorization: Bearer {{ownerToken}}
+
+### ------------------------------------------------------------
+### PART B: مشروع هيتنهي (projE) وفيه task Completed وtask Cancelled
+### ------------------------------------------------------------
+
+### PB0) اعمل مشروع E -> 201
+# @name createProjE
+POST {{baseUrl}}/api/projects
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Project To End",
+  "budget": 8000,
+  "expectedStartDate": "2027-01-15"
+}
+
+### PB1) task E1 -> 201
+# @name createTaskE1
+POST {{baseUrl}}/api/projects/{{projE}}/tasks
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "End Task One",
+  "assigneeId": "{{ownerId}}"
+}
+
+### PB2) task E2 -> 201
+# @name createTaskE2
+POST {{baseUrl}}/api/projects/{{projE}}/tasks
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "End Task Two",
+  "assigneeId": "{{ownerId}}"
+}
+
+### PB3) كمّل E1 -> 204
+PATCH {{baseUrl}}/api/tasks/{{taskE1}}/status
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "status": "Completed"
+}
+
+### PB4) إنهاء المشروع وE2 لسه NotStarted -> 409
+POST {{baseUrl}}/api/projects/{{projE}}/end
+Authorization: Bearer {{ownerToken}}
+
+### PB5) ألغي E2 -> 204
+PATCH {{baseUrl}}/api/tasks/{{taskE2}}/status
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "status": "Cancelled"
+}
+
+### PB6) مستخدم تاني يحاول ينهي المشروع -> 403
+POST {{baseUrl}}/api/projects/{{projE}}/end
+Authorization: Bearer {{otherToken}}
+
+### PB7) المالك ينهي المشروع (واحدة Completed وواحدة Cancelled) -> 204
+POST {{baseUrl}}/api/projects/{{projE}}/end
+Authorization: Bearer {{ownerToken}}
+
+### PB8) تأكد -> 200 و actualEndDate فيها قيمة
+GET {{baseUrl}}/api/projects/{{projE}}
+Authorization: Bearer {{ownerToken}}
+
+### ------------------------------------------------------------
+### PART C: مشروع E بقى منتهي، يعني مفيش أي عملية عليه ولا على tasks بتاعته
+### ------------------------------------------------------------
+
+### EN1) إنهاء المشروع تاني -> 409
+POST {{baseUrl}}/api/projects/{{projE}}/end
+Authorization: Bearer {{ownerToken}}
+
+### EN2) تعديل المشروع -> 409 ("Can't modify an ended project.")
+PATCH {{baseUrl}}/api/projects/{{projE}}
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Rename Ended"
+}
+
+### EN3) تعديل الميزانية -> 409
+PUT {{baseUrl}}/api/projects/{{projE}}/budget
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "budget": 9999
+}
+
+### EN4) حذف المشروع -> 409 ("Can't delete an ended project.")
+DELETE {{baseUrl}}/api/projects/{{projE}}
+Authorization: Bearer {{ownerToken}}
+
+### EN5) إضافة task للمشروع المنتهي -> 409 ("Can't add tasks to an ended project.")
+POST {{baseUrl}}/api/projects/{{projE}}/tasks
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Late Task",
+  "assigneeId": "{{ownerId}}"
+}
+
+### EN6) تعديل task بتاعة المشروع المنتهي -> 409 (الرسالة بتاعة المشروع المنتهي)
+PATCH {{baseUrl}}/api/tasks/{{taskE1}}
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Edit In Ended"
+}
+
+### EN7) تغيير حالة task -> 409
+PATCH {{baseUrl}}/api/tasks/{{taskE1}}/status
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "status": "InProgress"
+}
+
+### EN8) تعيين task لحد -> 409
+PATCH {{baseUrl}}/api/tasks/{{taskE1}}/assignee
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "assigneeId": "{{ownerId}}"
+}
+
+### EN9) حذف task -> 409
+DELETE {{baseUrl}}/api/tasks/{{taskE2}}
+Authorization: Bearer {{ownerToken}}
+
+### EN10) مستخدم تاني يعدّل المشروع المنتهي -> 403 (check المالك قبل check المنتهي)
+PATCH {{baseUrl}}/api/projects/{{projE}}
+Authorization: Bearer {{otherToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Other Edit"
+}
+
+### EN11) القراءة لسه شغالة: المشروع -> 200
+GET {{baseUrl}}/api/projects/{{projE}}
+Authorization: Bearer {{otherToken}}
+
+### EN12) القراءة لسه شغالة: قائمة الـ tasks -> 200 و totalCount = 2
+GET {{baseUrl}}/api/projects/{{projE}}/tasks
+Authorization: Bearer {{ownerToken}}
+
+### EN13) القراءة لسه شغالة: task بالـ id -> 200
+GET {{baseUrl}}/api/tasks/{{taskE1}}
+Authorization: Bearer {{otherToken}}
