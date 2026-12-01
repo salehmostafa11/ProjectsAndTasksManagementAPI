@@ -101,6 +101,7 @@ public static class DependencyInjection
         })
             .AddJwtBearer(options =>
             {
+                options.MapInboundClaims = false;
                 options.TokenValidationParameters = new()
                 {
                     ValidateIssuer = true,

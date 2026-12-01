@@ -1,0 +1,424 @@
+### Note: these test requests were generated with Claude (AI assistant)
+### and were run manually by me against the API.
+### ============================================================
+### ProjectController tests (REST Client extension)
+### ============================================================
+@baseUrl = https://localhost:7000
+@contentType = application/json
+
+# التوكنات والـ ids بتتملي أوتوماتيك من الطلبات المسماة (# @name) بعد ما تتنفذ
+@ownerToken = {{loginOwner.response.body.$.accessToken}}
+@otherToken = {{loginOther.response.body.$.accessToken}}
+@projectId = {{createProject.response.body.$.id}}
+@tempProjectId = {{createTemp.response.body.$.id}}
+
+### ------------------------------------------------------------
+### SETUP: مستخدمين اتنين (المالك + مستخدم تاني لاختبار الـ 403)
+### ------------------------------------------------------------
+
+### S1) Register owner -> 201 (أو 409 لو اتعمل قبل كده، عادي)
+POST {{baseUrl}}/api/auth/register
+Content-Type: {{contentType}}
+
+{
+  "firstName": "Project",
+  "lastName": "Owner",
+  "userName": "proj.owner",
+  "password": "Passw0rd!"
+}
+
+### S2) Register other user -> 201 (أو 409)
+POST {{baseUrl}}/api/auth/register
+Content-Type: {{contentType}}
+
+{
+  "firstName": "Other",
+  "lastName": "User",
+  "userName": "proj.other",
+  "password": "Passw0rd!"
+}
+
+### S3) Login owner -> 200
+# @name loginOwner
+POST {{baseUrl}}/api/auth/login
+Content-Type: {{contentType}}
+
+{
+  "userName": "proj.owner",
+  "password": "Passw0rd!"
+}
+
+### S4) Login other -> 200
+# @name loginOther
+POST {{baseUrl}}/api/auth/login
+Content-Type: {{contentType}}
+
+{
+  "userName": "proj.other",
+  "password": "Passw0rd!"
+}
+
+### ------------------------------------------------------------
+### AUTHENTICATION
+### ------------------------------------------------------------
+
+### A1) بدون token -> 401
+GET {{baseUrl}}/api/projects
+
+### A2) token غلط -> 401
+GET {{baseUrl}}/api/projects
+Authorization: Bearer this.is.not.a.valid.token
+
+### ------------------------------------------------------------
+### CREATE  (POST /api/projects)
+### ------------------------------------------------------------
+
+### C1) بيانات سليمة -> 201 + Location header بيشاور على /api/projects/{id}
+# (غيّر التاريخ لو عدّى، لازم يكون النهارده أو بعده)
+# @name createProject
+POST {{baseUrl}}/api/projects
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Test Project",
+  "description": "Project used for controller tests",
+  "budget": 50000,
+  "expectedStartDate": "2027-01-15"
+}
+
+### C2) بدون token -> 401
+POST {{baseUrl}}/api/projects
+Content-Type: {{contentType}}
+
+{
+  "name": "No Token Project",
+  "budget": 1000,
+  "expectedStartDate": "2027-01-15"
+}
+
+### C3) اسم فاضي -> 400
+POST {{baseUrl}}/api/projects
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "",
+  "budget": 1000,
+  "expectedStartDate": "2027-01-15"
+}
+
+### C4) اسم أقصر من 3 حروف -> 400
+POST {{baseUrl}}/api/projects
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "ab",
+  "budget": 1000,
+  "expectedStartDate": "2027-01-15"
+}
+
+### C5) budget = 0 -> 400
+POST {{baseUrl}}/api/projects
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Zero Budget",
+  "budget": 0,
+  "expectedStartDate": "2027-01-15"
+}
+
+### C6) budget سالب -> 400
+POST {{baseUrl}}/api/projects
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Negative Budget",
+  "budget": -5,
+  "expectedStartDate": "2027-01-15"
+}
+
+### C7) تاريخ بداية في الماضي -> 400
+POST {{baseUrl}}/api/projects
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Past Start Date",
+  "budget": 1000,
+  "expectedStartDate": "2020-01-01"
+}
+
+### C8) body فاضي {} -> 400
+POST {{baseUrl}}/api/projects
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{}
+
+### ------------------------------------------------------------
+### READ  (GET)
+### ------------------------------------------------------------
+
+### R1) قائمة المشاريع (الافتراضي page=1, pageSize=10) -> 200
+GET {{baseUrl}}/api/projects
+Authorization: Bearer {{ownerToken}}
+
+### R2) قائمة بـ pagination صريح -> 200، وراجع totalCount و totalPages و hasNext
+GET {{baseUrl}}/api/projects?page=1&pageSize=1
+Authorization: Bearer {{ownerToken}}
+
+### R3) page = 0 -> 400
+GET {{baseUrl}}/api/projects?page=0&pageSize=10
+Authorization: Bearer {{ownerToken}}
+
+### R4) pageSize = 101 -> 400
+GET {{baseUrl}}/api/projects?page=1&pageSize=101
+Authorization: Bearer {{ownerToken}}
+
+### R5) pageSize = 0 -> 400
+GET {{baseUrl}}/api/projects?page=1&pageSize=0
+Authorization: Bearer {{ownerToken}}
+
+### R6) صفحة أبعد من الموجود -> 200 بقائمة items فاضية
+GET {{baseUrl}}/api/projects?page=999&pageSize=10
+Authorization: Bearer {{ownerToken}}
+
+### R7) مشروع بالـ id -> 200 (فيه tasks = [])
+GET {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{ownerToken}}
+
+### R8) نفس المشروع بمستخدم تاني -> 200 (كل المسجلين يقدروا يشوفوا)
+GET {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{otherToken}}
+
+### R9) id مش موجود -> 404 (رسالة "not found")
+GET {{baseUrl}}/api/projects/00000000-0000-0000-0000-000000000001
+Authorization: Bearer {{ownerToken}}
+
+### R10) id مش Guid -> 404 (الـ route constraint بيرفضه)
+GET {{baseUrl}}/api/projects/abc
+Authorization: Bearer {{ownerToken}}
+
+### ------------------------------------------------------------
+### EDIT  (PATCH /api/projects/{id})
+### ------------------------------------------------------------
+
+### E1) المالك يعدّل الاسم والوصف -> 204
+PATCH {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Test Project (edited)",
+  "description": "Edited description"
+}
+
+### E2) تأكد إن التعديل اتحفظ -> 200 والاسم الجديد
+GET {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{ownerToken}}
+
+### E3) body فاضي {} -> 204 (no-op، القيم القديمة بتفضل)
+PATCH {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{}
+
+### E4) وصف فاضي "" -> 204 (مسموح، بيمسح الوصف)
+PATCH {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "description": ""
+}
+
+### E5) اسم فاضي "" -> 400
+PATCH {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": ""
+}
+
+### E6) اسم أقصر من 3 حروف -> 400
+PATCH {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "ab"
+}
+
+### E7) تاريخ بداية أبكر من القديم (2027-01-15) -> 409
+PATCH {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "expectedStartDate": "2026-12-20"
+}
+
+### E8) نفس تاريخ البداية -> 204 (المساواة مسموحة)
+PATCH {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "expectedStartDate": "2027-01-15"
+}
+
+### E9) تاريخ بداية أبعد -> 204
+PATCH {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "expectedStartDate": "2027-02-01"
+}
+
+### E10) مستخدم مش المالك -> 403
+PATCH {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{otherToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Hacked Name"
+}
+
+### E11) مشروع مش موجود -> 404
+PATCH {{baseUrl}}/api/projects/00000000-0000-0000-0000-000000000001
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Whatever"
+}
+
+### E12) بدون token -> 401
+PATCH {{baseUrl}}/api/projects/{{projectId}}
+Content-Type: {{contentType}}
+
+{
+  "name": "No Token"
+}
+
+### ------------------------------------------------------------
+### UPDATE BUDGET  (PUT /api/projects/{id}/update-budget)
+### ------------------------------------------------------------
+
+### B1) المالك -> 204
+PUT {{baseUrl}}/api/projects/{{projectId}}/budget
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "budget": 75000
+}
+
+### B2) تأكد إن الميزانية اتغيرت -> 200 و budget = 75000
+GET {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{ownerToken}}
+
+### B3) budget = 0 -> 400
+PUT {{baseUrl}}/api/projects/{{projectId}}/budget
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "budget": 0
+}
+
+### B4) budget سالب -> 400
+PUT {{baseUrl}}/api/projects/{{projectId}}/budget
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "budget": -100
+}
+
+### B5) مستخدم مش المالك -> 403
+PUT {{baseUrl}}/api/projects/{{projectId}}/budget
+Authorization: Bearer {{otherToken}}
+Content-Type: {{contentType}}
+
+{
+  "budget": 1
+}
+
+### B6) مشروع مش موجود -> 404
+PUT {{baseUrl}}/api/projects/00000000-0000-0000-0000-000000000001/budget
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "budget": 1000
+}
+
+### B7) بدون token -> 401
+PUT {{baseUrl}}/api/projects/{{projectId}}/budget
+Content-Type: {{contentType}}
+
+{
+  "budget": 1000
+}
+
+### ------------------------------------------------------------
+### END PROJECT  (POST /api/projects/{id}/end)
+### ------------------------------------------------------------
+
+### N1) مستخدم مش المالك -> 403
+POST {{baseUrl}}/api/projects/{{projectId}}/end
+Authorization: Bearer {{otherToken}}
+
+### N2) المالك على مشروع من غير tasks -> 409 ("Can't end a project with no tasks.")
+POST {{baseUrl}}/api/projects/{{projectId}}/end
+Authorization: Bearer {{ownerToken}}
+
+### N3) مشروع مش موجود -> 404
+POST {{baseUrl}}/api/projects/00000000-0000-0000-0000-000000000001/end
+Authorization: Bearer {{ownerToken}}
+
+### N4) بدون token -> 401
+POST {{baseUrl}}/api/projects/{{projectId}}/end
+
+### ------------------------------------------------------------
+### DELETE  (مشروع مؤقت منفصل عشان المشروع الأساسي يفضل موجود)
+### ------------------------------------------------------------
+
+### D1) اعمل مشروع مؤقت -> 201
+# @name createTemp
+POST {{baseUrl}}/api/projects
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "name": "Temp Project",
+  "budget": 1000,
+  "expectedStartDate": "2027-01-15"
+}
+
+### D2) مستخدم مش المالك يمسحه -> 403
+DELETE {{baseUrl}}/api/projects/{{tempProjectId}}
+Authorization: Bearer {{otherToken}}
+
+### D3) بدون token -> 401
+DELETE {{baseUrl}}/api/projects/{{tempProjectId}}
+
+### D4) المالك يمسحه (مفيش tasks) -> 204
+DELETE {{baseUrl}}/api/projects/{{tempProjectId}}
+Authorization: Bearer {{ownerToken}}
+
+### D5) جيبه تاني -> 404
+GET {{baseUrl}}/api/projects/{{tempProjectId}}
+Authorization: Bearer {{ownerToken}}
+
+### D6) امسحه تاني -> 404
+DELETE {{baseUrl}}/api/projects/{{tempProjectId}}
+Authorization: Bearer {{ownerToken}}

@@ -1,3 +1,5 @@
+### Note: these test requests were generated with Claude (AI assistant)
+### and were run manually by me against the API.
 @baseUrl = https://localhost:7000
 @token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxZGExN2JlZS1jZDQ1LTQ0ODctYWY0MC0xOTMwMmI1MzgxNmUiLCJuYW1lIjoic2FsZWgudGVzdCIsImp0aSI6IjgwNjNiZDQ5LTYxY2YtNGY5My04OWMxLWYxMTY0ZjczY2MxMSIsIm5iZiI6MTc5NjA3MTcxNSwiZXhwIjoxNzk2MDc1MzE1LCJpYXQiOjE3OTYwNzE3MTUsImlzcyI6IlByb2plY3RzQW5kVGFza3NBUEkiLCJhdWQiOiJQcm9qZWN0c0FuZFRhc2tzQVBJIn0.hb72ajizDiwwbdO3lCpdwSdBIveW-fQ2963JEkOByG8
 

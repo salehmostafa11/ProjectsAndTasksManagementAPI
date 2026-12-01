@@ -30,7 +30,9 @@ public class ProjectTaskService(AppDbContext _context) : IProjectTaskService
         if(data.Task.Status is ProjectTaskStatus.Completed or ProjectTaskStatus.Cancelled)
             throw new BusinessRuleException("Can't assign a task to user while it is completed or cancelled.", StatusCodes.Status409Conflict);
         
-        //TODO(identity): verify that request.AssigneeId belongs to an existing user.
+        if(!await _context.Users.AnyAsync(u=> u.Id == request.AssigneeId, ct))
+            throw new BusinessRuleException($"Assignee with id = \"{request.AssigneeId}\" not found.", StatusCodes.Status400BadRequest);
+        
         data.Task.AssignedUserId = request.AssigneeId;
         await _context.SaveChangesAsync(ct);
     }
@@ -51,9 +53,9 @@ public class ProjectTaskService(AppDbContext _context) : IProjectTaskService
         if(project.ActualEndDate.HasValue)
             throw new BusinessRuleException("Can't add tasks to an ended project.", StatusCodes.Status409Conflict);
         
+        if(!await _context.Users.AnyAsync(u=> u.Id == request.AssigneeId, ct))
+            throw new BusinessRuleException($"Assignee with id = \"{request.AssigneeId}\" not found.", StatusCodes.Status400BadRequest);
         
-        // TODO(identity): verify that request.AssigneeId belongs to an existing user.
-
         var task = new ProjectTask
         {
             Id = Guid.NewGuid(),
