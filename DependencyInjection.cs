@@ -9,6 +9,7 @@ using Microsoft.IdentityModel.Tokens;
 using Projects_And_Tasks_Management_WebAPI.Data;
 using Projects_And_Tasks_Management_WebAPI.Exceptions;
 using Projects_And_Tasks_Management_WebAPI.IServices;
+using Projects_And_Tasks_Management_WebAPI.OpenApi.Transformers;
 using Projects_And_Tasks_Management_WebAPI.Options;
 using Projects_And_Tasks_Management_WebAPI.Requests.ProjectRequests;
 using Projects_And_Tasks_Management_WebAPI.Services;
@@ -27,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<IProjectTaskService, ProjectTaskService>();
         services.AddIdentityServices();
+        services.AddApiDocumentation();
         services.AddJwtAuthentication(configuration);
         return services;
     }
@@ -50,6 +52,11 @@ public static class DependencyInjection
                 options.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
                 options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
             });
+
+        services.ConfigureHttpJsonOptions(options =>
+        {
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+        });
         
         return services;
     }
@@ -120,6 +127,19 @@ public static class DependencyInjection
 
         services.AddScoped<ITokenProviderService, TokenProviderService>();
         services.AddScoped<IAuthService, AuthService>();
+        return services;
+    }
+
+    public static IServiceCollection AddApiDocumentation(this IServiceCollection services)
+    {
+        services.AddOpenApi("v1", options =>
+        {
+            //Document info configs
+            options.AddDocumentTransformer<VersionInfoTransformer>();
+            //security info configs
+            options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
+            options.AddOperationTransformer<BearerSecuritySchemeTransformer>();
+        });
         return services;
     }
 }
