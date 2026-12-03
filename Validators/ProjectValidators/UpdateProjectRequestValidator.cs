@@ -17,10 +17,6 @@ public class UpdateProjectRequestValidator : AbstractValidator<UpdateProjectRequ
         RuleFor(x=> x.Description)
             .MaximumLength(1000).WithMessage("Project descriptions can't exceed 1000 characters.");
 
-
-        // will check on it on the service because we need a data from the database
-        // RuleFor(x=>x.ExpectedStartDate)
-        //     .Must(GraterThanorEqualToCreationDate).WithMessage("Start date must be today or day in the future.");
     }
 
 }

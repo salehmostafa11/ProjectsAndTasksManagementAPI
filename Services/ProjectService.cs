@@ -15,8 +15,6 @@ public class ProjectService(AppDbContext _context) : IProjectService
 {
     public async Task<ProjectResponse> Create(Guid currentUserId, CreateProjectRequest request, CancellationToken ct = default)
     {
-        // The current user's ID is extracted from the authenticated user's claims
-        // in the controller and passed to the service.
         var project = new Entities.Project
         {
             Id = Guid.NewGuid(),
