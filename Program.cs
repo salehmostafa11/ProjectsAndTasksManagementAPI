@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Projects_And_Tasks_Management_WebAPI;
 using Projects_And_Tasks_Management_WebAPI.Data;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,6 +19,7 @@ app.MapControllers();
 if(app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.MapScalarApiReference();
 }
 
 using (var scope = app.Services.CreateScope())
